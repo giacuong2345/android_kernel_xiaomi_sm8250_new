@@ -91,6 +91,7 @@
 
 #define pr_fmt(fmt) KBUILD_MODNAME ": " fmt
 
+#include <linux/vpnhide.h>
 #include <asm/unaligned.h>
 #include <linux/capability.h>
 #include <linux/errno.h>
@@ -578,6 +579,10 @@ static int sock_bindtoindex_locked(struct sock *sk, int ifindex)
 	if (ifindex < 0)
 		goto out;
 
+#ifdef CONFIG_VPNHIDE
+	if (vpnhide_deny_bind_index(sk, ifindex))
+		return -ENODEV;
+#endif
 	sk->sk_bound_dev_if = ifindex;
 	if (sk->sk_prot->rehash)
 		sk->sk_prot->rehash(sk);

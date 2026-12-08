@@ -25,6 +25,7 @@
 #include <linux/sizes.h>
 #include <linux/mmap_lock.h>
 #include "binder_internal.h"
+#include <net/rekernel.h>
 #include "binder_trace.h"
 #include <trace/hooks/binder.h>
 
@@ -475,6 +476,10 @@ static struct binder_buffer *binder_alloc_new_buf_locked(
 	size_t buffer_size;
 
 	trace_android_vh_binder_alloc_new_buf_locked(size, alloc, is_async);
+
+#ifdef CONFIG_REKERNEL
+	rekernel_binder_alloc_buf(alloc->pid, alloc->free_async_space, size + sizeof(struct binder_buffer), is_async);
+#endif /* CONFIG_REKERNEL */
 
 	if (is_async && alloc->free_async_space < size) {
 		binder_alloc_debug(BINDER_DEBUG_BUFFER_ALLOC,

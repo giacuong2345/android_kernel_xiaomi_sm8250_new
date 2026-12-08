@@ -339,7 +339,8 @@ build_target() {
             -e MILLET_HS \
             -e BINDER_PRIO \
             -d REKERNEL \
-            -d REKERNEL_NETWORK
+            -d REKERNEL_NETWORK \
+            -e VPNHIDE
     fi
 
     # 4. AOSP configurations
@@ -347,7 +348,8 @@ build_target() {
         echo "[*] Injecting AOSP specific configurations..."
         scripts/config --file "${OUT_DIR}/.config" \
             -e REKERNEL \
-            -e REKERNEL_NETWORK
+            -e REKERNEL_NETWORK \
+            -e VPNHIDE
     fi
 
     # 5. Droidspaces configurations

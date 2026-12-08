@@ -8734,8 +8734,6 @@ enum group_type {
 #define LBF_NOHZ_AGAIN	0x20
 #define LBF_IGNORE_BIG_TASKS 0x100
 #define LBF_IGNORE_PREFERRED_CLUSTER_TASKS 0x200
-#define LBF_MOVED 0x40
-#define LBF_DST_REDIRECTED 0x80
 
 struct lb_env {
 	struct sched_domain	*sd;
@@ -8878,18 +8876,6 @@ int can_migrate_task(struct task_struct *p, struct lb_env *env)
 	int tsk_cache_hot;
 
 	lockdep_assert_held(&env->src_rq->lock);
-
-	/*
-	 * Never migrate a task that is not actually queued on the source
-	 * rq (se->on_rq == 0).  cfs_tasks may still hold its group_node
-	 * when it was the last task dequeued (account_entity_dequeue only
-	 * list_del_init()s when nr_running > 1).  detach_task() would then
-	 * dequeue_entity() it again, and __dequeue_entity() has no
-	 * on_rq guard on 4.19, so rb_erase_cached() on a node that is
-	 * already gone corrupts the cfs_rq rbtree (NULL deref).
-	 */
-	if (!p->se.on_rq)
-		return 0;
 
 	/*
 	 * We do not migrate tasks that are:
@@ -9055,73 +9041,6 @@ static struct task_struct *detach_one_task(struct lb_env *env)
 	return NULL;
 }
 
-#define SCHED_CAMBYSES_AUTHOR	"Masahito Suzuki"
-#define SCHED_CAMBYSES_PROGNAME	"Cambyses CFS Load Balancer modification"
-#define SCHED_CAMBYSES_VERSION	"0.7.2"
-
-static int __init sched_cambyses_init(void)
-{
-	printk(KERN_INFO "%s %s by %s\n",
-		SCHED_CAMBYSES_PROGNAME, SCHED_CAMBYSES_VERSION,
-		SCHED_CAMBYSES_AUTHOR);
-
-	return 0;
-}
-late_initcall(sched_cambyses_init);
-
-/*
- * The cheapest candidate a scan passed over because it did not fit the
- * remaining imbalance budget.  If the scan ends up taking nothing at all,
- * detach_tasks() concedes to this one so the balance still makes progress.
- *
- * Scoped to a single detach_tasks() call on purpose: the rq lock is dropped
- * between the caller's more_balance retries, so a task remembered across them
- * could be gone by the time it is used.
- */
-struct lb_concession {
-	struct task_struct	*p;
-	unsigned long		cost;
-};
-
-/*
- * 4.19 does not have the 6.x shr_bound() helper; provide the small inline
- * used by lb_cost_fits() to relax the imbalance comparison.  It is a strict
- * right shift guarded against shifts wider than the word.
- */
-static inline unsigned long shr_bound(unsigned long val, unsigned long shift)
-{
-	if (shift >= BITS_PER_LONG)
-		return 0;
-	return val >> shift;
-}
-
-static inline bool lb_concede_cheapest(struct lb_env *env)
-{
-	return sched_feat(LB_CONCEDE_CHEAPEST) && env->idle != CPU_NOT_IDLE &&
-	       !(env->flags & LBF_DST_REDIRECTED);
-}
-
-static bool lb_cost_fits(struct lb_env *env, struct lb_concession *concession,
-			 struct task_struct *p, unsigned long cost)
-{
-	if (!lb_concede_cheapest(env))
-		return shr_bound(cost, env->sd->nr_balance_failed) <= env->imbalance;
-
-	if (cost <= env->imbalance)
-		return true;
-
-	/* Reject overshoots that would increase imbalance in reverse direction. */
-	if (cost - env->imbalance >= env->imbalance)
-		return false;
-
-	if (!concession->p || cost < concession->cost) {
-		concession->p = p;
-		concession->cost = cost;
-	}
-
-	return false;
-}
-
 static const unsigned int sched_nr_migrate_break = 32;
 
 /*
@@ -9133,7 +9052,6 @@ static const unsigned int sched_nr_migrate_break = 32;
 static int detach_tasks(struct lb_env *env)
 {
 	struct list_head *tasks = &env->src_rq->cfs_tasks;
-	struct lb_concession concession = { NULL, 0 };
 	struct task_struct *p;
 	unsigned long load = 0;
 	int detached = 0;
@@ -9193,6 +9111,7 @@ redo:
 		 */
 		load = max_t(unsigned long, task_h_load(p), 1);
 
+
 		if (sched_feat(LB_MIN) && load < 16 && !env->sd->nr_balance_failed)
 			goto next;
 
@@ -9207,20 +9126,16 @@ redo:
 		 * And load based checks are skipped for prefer_spread in
 		 * finding busiest group, ignore the task's h_load.
 		 */
-		if (!env->prefer_spread &&
-		    ((cpu_rq(env->src_cpu)->nr_running > 2) ||
-		     (env->flags & LBF_IGNORE_BIG_TASKS)) &&
-		    ((load / 2) > env->imbalance))
-			goto next;
 
-		/* Make sure that we don't migrate too much load. */
-		if (!lb_cost_fits(env, &concession, p, load))
+		if (!env->prefer_spread &&
+			((cpu_rq(env->src_cpu)->nr_running > 2) ||
+			(env->flags & LBF_IGNORE_BIG_TASKS)) &&
+			((load / 2) > env->imbalance))
 			goto next;
 
 		detach_task(p, env);
 		list_add(&p->se.group_node, &env->tasks);
 
-		env->flags |= LBF_MOVED;
 		detached++;
 		env->imbalance -= load;
 
@@ -9257,28 +9172,7 @@ next:
 		env->flags &= ~(LBF_IGNORE_BIG_TASKS |
 				LBF_IGNORE_PREFERRED_CLUSTER_TASKS);
 		env->loop = orig_loop;
-		concession.p = NULL;
-		concession.cost = 0;
 		goto redo;
-	}
-
-	/*
-	 * Nothing fit the budget and nothing has moved yet, so concede to the
-	 * smallest overshoot the scan found rather than leave the imbalance
-	 * standing.  migrate_load has no other way out: imbalanced_active_balance()
-	 * escalates for migrate_task only, so a task larger than the imbalance
-	 * would otherwise never move.
-	 *
-	 * This is the whole reason LB_STRICT_BUDGET can drop the upstream
-	 * relaxation.  LBF_MOVED makes it fire at most once per balance operation.
-	 */
-	if (concession.p && !(env->flags & LBF_MOVED)) {
-		detach_task(concession.p, env);
-		list_add(&concession.p->se.group_node, &env->tasks);
-
-		env->imbalance -= concession.cost;
-		env->flags |= LBF_MOVED;
-		detached++;
 	}
 
 	/*
@@ -11084,7 +10978,6 @@ more_balance:
 			env.dst_rq	 = cpu_rq(env.new_dst_cpu);
 			env.dst_cpu	 = env.new_dst_cpu;
 			env.flags	&= ~LBF_DST_PINNED;
-			env.flags	|= LBF_DST_REDIRECTED;
 			env.loop	 = 0;
 			env.loop_break	 = sched_nr_migrate_break;
 

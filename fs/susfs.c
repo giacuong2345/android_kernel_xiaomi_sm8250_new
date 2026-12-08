@@ -33,7 +33,9 @@
 #include <linux/susfs.h>
 #include "fuse/fuse_i.h"
 #include "mount.h"
+#if IS_ENABLED(CONFIG_SDCARD_FS)
 #include "sdcardfs/sdcardfs.h"
+#endif
 
 #ifdef SUSFS_KERNEL_READ_NEW
 static inline int susfs_kernel_read(struct file *fp, void *buf, size_t size, loff_t *pos)
@@ -196,6 +198,7 @@ unlock:
 	return err;
 }
 
+/* callers must be within RCU read-side critical section. */
 void susfs_spoof_avd_allowed_rcu(u32 s_type, u32 t_type, u32 c_type, u32 *avd_allowed)
 {
 	struct susfs_sus_av_rule *entry;
@@ -220,7 +223,7 @@ void susfs_spoof_avd_allowed_rcu(u32 s_type, u32 t_type, u32 c_type, u32 *avd_al
  * susfs_restore_creds() afterwards.
  * Returns the original credentials on success, NULL on failure.
  */
-static struct cred *susfs_switch_to_ksu_domain(void) {
+static struct cred * __maybe_unused susfs_switch_to_ksu_domain(void) {
 	struct cred *orig_cred = NULL;
 	struct cred *cred = NULL;
 
@@ -254,7 +257,7 @@ static struct cred *susfs_switch_to_ksu_domain(void) {
  * Restores the original credentials that were saved by
  * susfs_switch_to_ksu_domain().
  */
-static void susfs_restore_creds(struct cred *orig_cred) {
+static void __maybe_unused susfs_restore_creds(struct cred *orig_cred) {
 	if (!orig_cred)
 		return;
 
@@ -444,9 +447,6 @@ static void susfs_run_sus_path_loop(void) {
 	srcu_read_unlock(&susfs_srcu_sus_path_loop, srcu_idx);
 	revert_creds(saved);
 }
-
-
-bool susfs_is_uid_allowed_for_sus_path(uid_t uid);
 
 __attribute__((hot)) bool susfs_is_inode_sus_path(struct inode *inode)
 {
@@ -2352,7 +2352,7 @@ out_copy_to_user:
 }
 
 /* get susfs enabled features */
-static int copy_config_to_buf(const char *config_string, char *buf_ptr, size_t *copied_size, size_t bufsize) {
+static int __maybe_unused copy_config_to_buf(const char *config_string, char *buf_ptr, size_t *copied_size, size_t bufsize) {
 	size_t tmp_size = strlen(config_string);
 
 	*copied_size += tmp_size;
@@ -2369,6 +2369,8 @@ void susfs_get_enabled_features(void __user **user_info) {
 	char *buf_ptr = NULL;
 	size_t copied_size = 0;
 	int err = 0;
+
+	(void)copied_size; /* unused when no CONFIG_KSU_SUSFS_* feature is enabled */
 
 	if (!info) {
 		err = -ENOMEM;

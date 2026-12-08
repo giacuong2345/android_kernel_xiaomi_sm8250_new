@@ -119,6 +119,7 @@ static void backlight_generate_event(struct backlight_device *bd,
 	envp[1] = NULL;
 	kobject_uevent_env(&bd->dev.kobj, KOBJ_CHANGE, envp);
 	sysfs_notify(&bd->dev.kobj, NULL, "actual_brightness");
+	sysfs_notify(&bd->dev.kobj, NULL, "brightness");
 }
 
 static ssize_t bl_power_show(struct device *dev, struct device_attribute *attr,
@@ -180,11 +181,7 @@ int backlight_device_set_brightness(struct backlight_device *bd,
 		if (brightness > bd->props.max_brightness)
 			rc = -EINVAL;
 		else {
-			if ((!bd->use_count && brightness) ||
-			    (bd->use_count && !brightness)) {
-				pr_info("%s: set brightness to %lu\n",
-					__func__, brightness);
-
+			if ((!bd->use_count && brightness) || (bd->use_count && !brightness)) {
 				if (!bd->use_count)
 					bd->use_count++;
 				else
@@ -215,12 +212,6 @@ static ssize_t brightness_store(struct device *dev,
 		return rc;
 
 	bd->usr_brightness_req = brightness;
-#ifndef CONFIG_MACH_XIAOMI
-	brightness = (brightness <= bd->thermal_brightness_limit) ?
-				bd->usr_brightness_req :
-				bd->thermal_brightness_limit;
-#endif
-
 	rc = backlight_device_set_brightness(bd, brightness);
 
 	return rc ? rc : count;
@@ -426,6 +417,13 @@ static void backlight_cdev_register(struct device *parent,
 	}
 }
 
+static void backlight_cdev_unregister(struct backlight_device *bd)
+{
+	if (!IS_ERR_OR_NULL(bd->cdev))
+		thermal_cooling_device_unregister(bd->cdev);
+	bd->cdev = NULL;
+}
+
 /**
  * backlight_device_register - create and register a new object of
  *   backlight_device class.
@@ -562,8 +560,6 @@ struct backlight_device *backlight_device_get_by_type_b(enum backlight_type type
 }
 EXPORT_SYMBOL(backlight_device_get_by_type_b);
 
-
-
 /**
  * backlight_device_unregister - unregisters a backlight device object.
  * @bd: the backlight device object to be unregistered and freed.
@@ -588,6 +584,8 @@ void backlight_device_unregister(struct backlight_device *bd)
 
 	blocking_notifier_call_chain(&backlight_notifier,
 				     BACKLIGHT_UNREGISTERED, bd);
+
+	backlight_cdev_unregister(bd);
 
 	mutex_lock(&bd->ops_lock);
 	bd->ops = NULL;

@@ -28,7 +28,7 @@ Please install the BakaSU Manager by yourself.
 The NoKernelSU version supports Magisk and APatch (and their forks).  
 Droidspaces (LXC/Docker container support) can be enabled as an optional build flag.  
 BORE is always enabled (`CONFIG_SCHED_BORE=y`) to improve UI responsiveness under heavy background load.
-NTSYNC (emulation of Windows NT synchronization primitives, e.g. for Wine/Proton) is built-in (`CONFIG_NTSYNC=y`), and BBRv3 is the default TCP congestion control (`CONFIG_DEFAULT_TCP_CONG="bbr3"`). The [POC](https://github.com/firelzrd/poc-selector) (Piece-Of-Cake) fast idle-CPU selector is enabled (`CONFIG_SCHED_POC_SELECTOR=y`), the [reflex](https://github.com/firelzrd/reflex) cpufreq governor is built-in as an available option, not the default (`CONFIG_CPU_FREQ_GOV_REFLEX=y`); the default CPU governor remains stock schedutil (`CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y`), the [cambyses](https://github.com/firelzrd/cambyses) CFS load-balancer modification is applied, and [ADIOS](https://github.com/firelzrd/adios) is the default MQ I/O scheduler (`CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y`).
+NTSYNC (emulation of Windows NT synchronization primitives, e.g. for Wine/Proton) is built-in (`CONFIG_NTSYNC=y`), and BBRv3 is the default TCP congestion control (`CONFIG_DEFAULT_TCP_CONG="bbr3"`). The [POC](https://github.com/firelzrd/poc-selector) (Piece-Of-Cake) fast idle-CPU selector is enabled (`CONFIG_SCHED_POC_SELECTOR=y`), the [reflex](https://github.com/firelzrd/reflex) cpufreq governor is built-in as an available option, not the default (`CONFIG_CPU_FREQ_GOV_REFLEX=y`); the default CPU governor remains stock schedutil (`CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y`), and [ADIOS](https://github.com/firelzrd/adios) is the default MQ I/O scheduler (`CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y`).
 
 The prebuilt kernel in the **Release** section is compiled from the `android17-aptusitu` branch, and should work on stock MIUI/HyperOS as well as third-party AOSP-based ROMs for Android 11–17.  
 Feedback is welcome (via Issues or Pull Requests)! Coolapk users can join the discussion in [this post](https://www.coolapk.com/feed/69700122), you can also join my QQ group, or send me private feedback.
@@ -48,9 +48,9 @@ Below are some of the key features:
 11. BBRv3 TCP congestion control, set as the default (`CONFIG_DEFAULT_TCP_CONG="bbr3"`)
 12. [POC](https://github.com/firelzrd/poc-selector) (Piece-Of-Cake) fast idle-CPU selector, all static keys enabled by default
 13. [reflex](https://github.com/firelzrd/reflex) cpufreq governor (v0.4.0), built-in as an available option, not default (`CONFIG_CPU_FREQ_GOV_REFLEX=y`); default governor is stock schedutil (`CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y`)
-14. [cambyses](https://github.com/firelzrd/cambyses) CFS load-balancer modification (v0.7.2), built-in
-15. [ADIOS](https://github.com/firelzrd/adios) (Adaptive Deadline I/O Scheduler, v3.3.0), set as the default MQ I/O scheduler (`CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y`)
-16. [LZ4KDR](https://github.com/firelzrd/zram-ir) (speed-tuned LZ4KD derivative, v1.3) compression for zRAM, available via crypto API (`CONFIG_CRYPTO_LZ4KDR=y`) — not the default compressor
+14. [ADIOS](https://github.com/firelzrd/adios) (Adaptive Deadline I/O Scheduler, v3.3.0), set as the default MQ I/O scheduler (`CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y`)
+15. [LZ4KDR](https://github.com/firelzrd/zram-ir) (speed-tuned LZ4KD derivative, v1.3) compression for zRAM, available via crypto API (`CONFIG_CRYPTO_LZ4KDR=y`) — not the default compressor
+16. [VPNHide Next](https://github.com/soranerai/vpnhide_next_backend) in-tree driver, hides defined interfaces from the network stack (socket, netlink, route, fib, bpf hooks), enabling VPN/connection-drop protection — enabled (`CONFIG_VPNHIDE=y`) for both AOSP and MIUI builds
 
 ---
 

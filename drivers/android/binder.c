@@ -69,7 +69,7 @@
 
 #include <uapi/linux/sched/types.h>
 #ifdef CONFIG_REKERNEL
-#include <../rekernel/rekernel.h>
+#include <net/rekernel.h>
 #endif /* CONFIG_REKERNEL */
 #include <uapi/linux/android/binder.h>
 
@@ -2990,32 +2990,6 @@ binder_find_outdated_transaction_ilocked(struct binder_transaction *t,
 	return NULL;
 }
 
-#ifdef CONFIG_REKERNEL
-void rekernel_binder_transaction(bool reply, struct binder_transaction *t,
-			struct binder_node *target_node, struct binder_transaction_data *tr) {
-	struct binder_proc *to_proc;
-	struct binder_alloc *target_alloc;
-	if (!t->to_proc)
-		return;
-	to_proc = t->to_proc;
-
-	if (reply) {
-		binder_reply_handler(task_tgid_nr(current), current, to_proc->pid, to_proc->tsk, false, tr);
-	} else if (t->from) {
-		if (t->from->proc) {
-			binder_trans_handler(t->from->proc->pid, t->from->proc->tsk, to_proc->pid, to_proc->tsk, false, tr);
-		}
-	} else { // oneway=1
-		binder_trans_handler(task_tgid_nr(current), current, to_proc->pid, to_proc->tsk, true, tr);
-
-		target_alloc = &to_proc->alloc;
-		if (target_alloc->free_async_space < (target_alloc->buffer_size / 10 + 0x300)) {
-			binder_overflow_handler(task_tgid_nr(current), current, to_proc->pid, to_proc->tsk, true, tr);
-		}
-	}
-}
-#endif /* CONFIG_REKERNEL */
-
 /**
  * binder_proc_transaction() - sends a transaction to a process and wakes it up
  * @t:		transaction to send
@@ -3080,7 +3054,7 @@ static int binder_proc_transaction(struct binder_transaction *t,
 		binder_enqueue_work_ilocked(&t->work, &proc->todo);
 	} else {
 #ifdef CONFIG_REKERNEL
-		if ((t->flags & TF_UPDATE_TXN) && frozen_task_group(proc->tsk)) {
+		if ((t->flags & TF_UPDATE_TXN) && rekernel_task_frozen(proc->tsk)) {
 #else
 		if ((t->flags & TF_UPDATE_TXN) && proc->is_frozen) {
 #endif /* CONFIG_REKERNEL */
@@ -3503,7 +3477,8 @@ static void binder_transaction(struct binder_proc *proc,
 	}
 
 #ifdef CONFIG_REKERNEL
-	rekernel_binder_transaction(reply, t, target_node, tr);
+	if (target_proc)
+		rekernel_binder_transaction(reply, proc->pid, proc->tsk, target_proc->pid, target_proc->tsk, tr);
 #endif /* CONFIG_REKERNEL */
 	trace_binder_transaction(reply, t, target_node);
 
