@@ -350,7 +350,8 @@ build_target() {
             -d REKERNEL_NETWORK \
             -e VPNHIDE \
             -d ZRAM_DEF_COMP_LZ4 \
-            -e ZRAM_DEF_COMP_LZ4KDR
+            -e ZRAM_DEF_COMP_LZ4KDR \
+            -e WQ_POWER_EFFICIENT_DEFAULT
     fi
 
     # 4. AOSP configurations
