@@ -32,6 +32,11 @@ on:
         required: true
         type: boolean
         default: false
+      gpuoc:
+        description: 'GPU overclock (820 MHz NOM_L3 + 670 MHz)'
+        required: true
+        type: boolean
+        default: false
       target_os:
         description: 'Target OS'
         required: true
@@ -96,6 +101,10 @@ jobs:
           ARGS="$ARGS droidspaces"
         fi
         
+        if [ "${{ github.event.inputs.gpuoc }}" == "true" ]; then
+          ARGS="$ARGS gpuoc"
+        fi
+
         if [ "${{ github.event.inputs.target_os }}" != "both" ]; then
           ARGS="$ARGS ${{ github.event.inputs.target_os }}"
         fi

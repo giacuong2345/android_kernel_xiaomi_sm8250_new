@@ -29,6 +29,7 @@ fi
 
 ENABLE_KSU=0
 ENABLE_DROIDSPACES=0
+ENABLE_GPUOC=0
 TARGET_OS="both"
 
 shift
@@ -37,6 +38,7 @@ for arg in "$@"; do
     case "$arg" in
         ksu) ENABLE_KSU=1 ;;
         droidspaces) ENABLE_DROIDSPACES=1 ;;
+        gpuoc) ENABLE_GPUOC=1 ;;
         miui) TARGET_OS="miui" ;;
         aosp) TARGET_OS="aosp" ;;
     esac
@@ -190,6 +192,20 @@ echo "[*] AnyKernel3 adjusted successfully."
 # new kernel is silently ignored (flash reports success but version unchanged).
 bash "$(dirname "$0")/patch_ak3.sh" "anykernel/anykernel.sh"
 echo "==========================================="
+
+# ==========================================
+# Optional GPU overclock (820/670 MHz)
+# ==========================================
+GPU_DTSI="arch/arm64/boot/dts/vendor/qcom/kona-v2-gpu.dtsi"
+if [ "$ENABLE_GPUOC" -eq 1 ]; then
+    echo "==========================================="
+    echo " [*] Applying GPU overclock (820 MHz NOM_L3 + 670 MHz)"
+    echo "==========================================="
+    cp -a "$GPU_DTSI" "${GPU_DTSI}.orig"
+    # Restore the stock GPU table when the script exits, even on failure
+    trap 'if [ -f "${GPU_DTSI}.orig" ]; then mv -f "${GPU_DTSI}.orig" "$GPU_DTSI"; fi' EXIT
+    python3 "$(dirname "$0")/patch_gpu_oc.py" "$GPU_DTSI"
+fi
 
 # ==========================================
 # Modular Build Function
@@ -429,6 +445,9 @@ build_target() {
         local KSU_ZIP_STR="NoKernelSU"
         if [ "$ENABLE_KSU" -eq 1 ]; then
             KSU_ZIP_STR="BakaSU-SuSFS-NoMount"
+        fi
+        if [ "$ENABLE_GPUOC" -eq 1 ]; then
+            KSU_ZIP_STR="${KSU_ZIP_STR}_GPUOC"
         fi
         local GIT_COMMIT_ID=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
         local OS_UPPER=$(echo "$OS_TYPE" | tr '[:lower:]' '[:upper:]')
