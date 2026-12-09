@@ -46,7 +46,7 @@ done
 # Configuration & Environment
 # ==========================================
 KERNEL_DIR="$(pwd)"
-TOOLCHAIN_BIN="$HOME/zyc-clang/bin"
+TOOLCHAIN_BIN="${TOOLCHAIN_BIN:-$HOME/clang/bin}"
 
 export PATH="${TOOLCHAIN_BIN}:${PATH}"
 export ARCH="arm64"
@@ -215,6 +215,14 @@ build_target() {
         CROSS_COMPILE_ARM32="${CROSS_COMPILE_ARM32}"
     )
 
+    # MIUI only: tune code generation for the SM8250 CPUs.
+    # Cortex-A55 (little) and Cortex-A77 (big) are both ARMv8.2, so
+    # -mcpu=cortex-a55 is safe on every core; -mtune=cortex-a77 schedules
+    # instructions for the big cores.
+    if [ "$OS_TYPE" == "miui" ]; then
+        MAKE_OPTS+=(KCFLAGS="-mcpu=cortex-a55 -mtune=cortex-a77")
+    fi
+
     echo "[*] Cleaning ${OUT_DIR}..."
     rm -rf "${OUT_DIR}"
     mkdir -p "${OUT_DIR}"
@@ -340,7 +348,9 @@ build_target() {
             -e BINDER_PRIO \
             -d REKERNEL \
             -d REKERNEL_NETWORK \
-            -e VPNHIDE
+            -e VPNHIDE \
+            -d ZRAM_DEF_COMP_LZ4 \
+            -e ZRAM_DEF_COMP_LZ4KDR
     fi
 
     # 4. AOSP configurations

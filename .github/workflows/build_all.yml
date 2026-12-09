@@ -87,12 +87,16 @@ jobs:
             ${{ runner.os }}-kernel-ccache-${{ matrix.device }}-
             ${{ runner.os }}-kernel-ccache-
 
-      - name: Setup zyc-clang 16 Toolchain
+      - name: Setup AOSP Clang 20 Toolchain
         run: |
-          mkdir -p $HOME/zyc-clang
-          cd $HOME/zyc-clang
-          wget -q https://github.com/ZyCromerZ/Clang/releases/download/16.0.6-20260807-release/Clang-16.0.6-20260807.tar.gz
-          tar -zxvf Clang-16.0.6-20260807.tar.gz
+          # AOSP clang-r547379 (Clang 20.0.0), pinned to a fixed commit of
+          # platform/prebuilts/clang/host/linux-x86 so the link never disappears.
+          mkdir -p $HOME/clang
+          cd $HOME/clang
+          wget -q -O clang.tar.gz "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/70a12c4fe88940ab2b0e6d763492dffa2f07e15a/clang-r547379.tar.gz"
+          tar -xzf clang.tar.gz
+          rm clang.tar.gz
+          ./bin/clang --version
           rm -f Clang-16.0.6-20260807.tar.gz
 
       - name: Run Build Script
