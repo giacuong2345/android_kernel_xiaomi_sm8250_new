@@ -4029,8 +4029,15 @@ static bool age_lruvec(struct lruvec *lruvec, struct scan_control *sc,
 	return true;
 }
 
-/* to protect the working set of the last N jiffies */
-static unsigned long lru_gen_min_ttl __read_mostly;
+/*
+ * to protect the working set of the last N jiffies
+ *
+ * Default to 1000 ms (the value recommended upstream for interactive
+ * systems): pages used within the last second are never evicted, so the
+ * foreground app does not thrash under memory pressure. Can be changed at
+ * runtime via /sys/kernel/mm/lru_gen/min_ttl_ms (0 disables it).
+ */
+static unsigned long lru_gen_min_ttl __read_mostly = HZ;
 
 static void lru_gen_age_node(struct pglist_data *pgdat, struct scan_control *sc)
 {

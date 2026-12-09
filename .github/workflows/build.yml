@@ -37,6 +37,11 @@ on:
         required: true
         type: boolean
         default: false
+      gpufloor:
+        description: 'GPU low-power floor level (257 MHz MIN_SVS)'
+        required: true
+        type: boolean
+        default: false
       target_os:
         description: 'Target OS'
         required: true
@@ -103,6 +108,10 @@ jobs:
         
         if [ "${{ github.event.inputs.gpuoc }}" == "true" ]; then
           ARGS="$ARGS gpuoc"
+        fi
+
+        if [ "${{ github.event.inputs.gpufloor }}" == "true" ]; then
+          ARGS="$ARGS gpufloor"
         fi
 
         if [ "${{ github.event.inputs.target_os }}" != "both" ]; then

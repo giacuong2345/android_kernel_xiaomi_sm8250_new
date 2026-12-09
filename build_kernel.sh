@@ -30,6 +30,7 @@ fi
 ENABLE_KSU=0
 ENABLE_DROIDSPACES=0
 ENABLE_GPUOC=0
+ENABLE_GPUFLOOR=0
 TARGET_OS="both"
 
 shift
@@ -39,6 +40,7 @@ for arg in "$@"; do
         ksu) ENABLE_KSU=1 ;;
         droidspaces) ENABLE_DROIDSPACES=1 ;;
         gpuoc) ENABLE_GPUOC=1 ;;
+        gpufloor) ENABLE_GPUFLOOR=1 ;;
         miui) TARGET_OS="miui" ;;
         aosp) TARGET_OS="aosp" ;;
     esac
@@ -194,17 +196,22 @@ bash "$(dirname "$0")/patch_ak3.sh" "anykernel/anykernel.sh"
 echo "==========================================="
 
 # ==========================================
-# Optional GPU overclock (820/670 MHz)
+# Optional GPU table changes:
+#   gpuoc    -> 820 MHz (NOM_L3) + 670 MHz
+#   gpufloor -> 257 MHz (MIN_SVS) low-power floor level
 # ==========================================
 GPU_DTSI="arch/arm64/boot/dts/vendor/qcom/kona-v2-gpu.dtsi"
-if [ "$ENABLE_GPUOC" -eq 1 ]; then
+GPU_PATCH_ARGS=()
+[ "$ENABLE_GPUOC" -eq 1 ] && GPU_PATCH_ARGS+=(--oc)
+[ "$ENABLE_GPUFLOOR" -eq 1 ] && GPU_PATCH_ARGS+=(--floor)
+if [ "${#GPU_PATCH_ARGS[@]}" -gt 0 ]; then
     echo "==========================================="
-    echo " [*] Applying GPU overclock (820 MHz NOM_L3 + 670 MHz)"
+    echo " [*] Patching GPU frequency table: ${GPU_PATCH_ARGS[*]}"
     echo "==========================================="
     cp -a "$GPU_DTSI" "${GPU_DTSI}.orig"
     # Restore the stock GPU table when the script exits, even on failure
     trap 'if [ -f "${GPU_DTSI}.orig" ]; then mv -f "${GPU_DTSI}.orig" "$GPU_DTSI"; fi' EXIT
-    python3 "$(dirname "$0")/patch_gpu_oc.py" "$GPU_DTSI"
+    python3 "$(dirname "$0")/patch_gpu_oc.py" "${GPU_PATCH_ARGS[@]}" "$GPU_DTSI"
 fi
 
 # ==========================================
@@ -342,8 +349,10 @@ build_target() {
             -e PACKAGE_RUNTIME_INFO \
             -e BINDER_OPT \
             -e PERF_HUMANTASK \
-            -d LTO_CLANG \
-            -e LTO_NONE \
+            -d LTO_NONE \
+            -e LTO_CLANG \
+            -e THINLTO \
+            -d CFI_CLANG \
             -d SHADOW_CALL_STACK \
             -e XIAOMI_MIUI \
             -d MI_MEMORY_SYSFS \
@@ -449,6 +458,9 @@ build_target() {
         fi
         if [ "$ENABLE_GPUOC" -eq 1 ]; then
             KSU_ZIP_STR="${KSU_ZIP_STR}_GPUOC"
+        fi
+        if [ "$ENABLE_GPUFLOOR" -eq 1 ]; then
+            KSU_ZIP_STR="${KSU_ZIP_STR}_GPULOW"
         fi
         local GIT_COMMIT_ID=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
         local OS_UPPER=$(echo "$OS_TYPE" | tr '[:lower:]' '[:upper:]')
