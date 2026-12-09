@@ -366,7 +366,9 @@ build_target() {
             -e VPNHIDE \
             -d ZRAM_DEF_COMP_LZ4 \
             -e ZRAM_DEF_COMP_LZ4KDR \
-            -e WQ_POWER_EFFICIENT_DEFAULT
+            -e WQ_POWER_EFFICIENT_DEFAULT \
+            -e LRU_GEN \
+            -e LRU_GEN_ENABLED
     fi
 
     # 4. AOSP configurations
