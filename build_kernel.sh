@@ -378,6 +378,32 @@ build_target() {
             -e WQ_POWER_EFFICIENT_DEFAULT \
             -e LRU_GEN \
             -e LRU_GEN_ENABLED
+
+        # Drop debug-only options that cost CPU time at runtime
+        # (list/sched statistics checks, Qualcomm IPC logging, extra
+        # driver logging) and DEBUG_INFO, which only slows the build.
+        scripts/config --file "${OUT_DIR}/.config" \
+            -d DEBUG_INFO \
+            -d BUG_ON_DATA_CORRUPTION \
+            -d DEBUG_LIST \
+            -d SCHEDSTATS \
+            -d SCHED_STACK_END_CHECK \
+            -d IPC_LOGGING \
+            -d SPMI_MSM_PMIC_ARB_DEBUG \
+            -d SCSI_LOGGING \
+            -d SECURITY_SELINUX_AVC_STATS \
+            -d VSERVICES_LOCK_DEBUG
+
+        # RCU: keep expedited grace periods during boot (rcu_expedited=1
+        # from the DT), then switch to normal grace periods so idle CPUs
+        # are not woken by IPIs. CONFIG_CMDLINE_EXTEND appends this to the
+        # bootloader command line.
+        local MIUI_CMDLINE
+        MIUI_CMDLINE="$(scripts/config --file "${OUT_DIR}/.config" -s CMDLINE)"
+        if [[ "$MIUI_CMDLINE" != *rcu_normal_after_boot* ]]; then
+            scripts/config --file "${OUT_DIR}/.config" \
+                --set-str CMDLINE "${MIUI_CMDLINE:+$MIUI_CMDLINE }rcupdate.rcu_normal_after_boot=1"
+        fi
     fi
 
     # 4. AOSP configurations
