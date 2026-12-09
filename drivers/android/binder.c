@@ -728,12 +728,19 @@ static void binder_do_set_priority(struct binder_thread *thread,
 	if (verify && is_rt_policy(policy) && !has_cap_nice) {
 		long max_rtprio = task_rlimit(task, RLIMIT_RTPRIO);
 
+#ifdef CONFIG_PERF_CRITICAL_RT_TASK
+		/* MIUI: launcher/systemui binder threads may keep RT policy */
+		if (!task->group_leader->critical_rt_task) {
+#endif
 		if (max_rtprio == 0) {
 			policy = SCHED_NORMAL;
 			priority = MIN_NICE;
 		} else if (priority > max_rtprio) {
 			priority = max_rtprio;
 		}
+#ifdef CONFIG_PERF_CRITICAL_RT_TASK
+		}
+#endif
 	}
 
 	if (verify && is_fair_policy(policy) && !has_cap_nice) {
@@ -824,7 +831,15 @@ static void binder_transaction_priority(struct binder_thread *thread,
 	t->set_priority_called = true;
 
 	if (!node->inherit_rt && is_rt_policy(desired.sched_policy)) {
+#ifdef CONFIG_BINDER_OPT
+		/*
+		 * MIUI: some app processes are boosted to FIFO, but binder
+		 * threads serving them would drop to nice 0; use -10 instead.
+		 */
+		desired.prio = NICE_TO_PRIO(-10);
+#else
 		desired.prio = NICE_TO_PRIO(0);
+#endif
 		desired.sched_policy = SCHED_NORMAL;
 	}
 
@@ -3008,6 +3023,22 @@ binder_find_outdated_transaction_ilocked(struct binder_transaction *t,
  *		BR_DEAD_REPLY if the target process or thread is dead
  *		BR_FROZEN_REPLY if the target process or thread is frozen
  */
+#ifdef CONFIG_BINDER_OPT
+static inline void binder_thread_set_inherit_top_app(
+		struct binder_thread *thread, struct binder_thread *from)
+{
+	if (from && is_critical_task(from->task))
+		set_inherit_top_app(thread->task, from->task);
+}
+
+static inline void binder_thread_restore_inherit_top_app(
+		struct binder_thread *thread)
+{
+	if (thread)
+		restore_inherit_top_app(thread->task);
+}
+#endif
+
 static int binder_proc_transaction(struct binder_transaction *t,
 				    struct binder_proc *proc,
 				    struct binder_thread *thread)
@@ -3048,6 +3079,10 @@ static int binder_proc_transaction(struct binder_transaction *t,
 		thread ? thread->task : 0, node->debug_id, t->code, pending_async);
 
 	if (thread) {
+#ifdef CONFIG_BINDER_OPT
+		if (!oneway)
+			binder_thread_set_inherit_top_app(thread, t->from);
+#endif
 		binder_transaction_priority(thread, t, node);
 		binder_enqueue_thread_work_ilocked(thread, &t->work);
 	} else if (!pending_async) {
@@ -3853,6 +3888,9 @@ static void binder_transaction(struct binder_proc *proc,
 			spin_unlock(&thread->prio_lock);
 		}
 		wake_up_interruptible_sync(&target_thread->wait);
+#ifdef CONFIG_BINDER_OPT
+		binder_thread_restore_inherit_top_app(thread);
+#endif
 		trace_android_vh_binder_restore_priority(in_reply_to, current);
 		binder_restore_priority(thread, &in_reply_to->saved_priority);
 		binder_free_transaction(in_reply_to);
@@ -4810,6 +4848,9 @@ static int binder_thread_read(struct binder_proc *proc,
 
 	int ret = 0;
 	int wait_for_proc_work;
+#ifdef CONFIG_SF_BINDER
+	unsigned int flag = current->group_leader->sf_binder_task;
+#endif
 
 	if (*consumed == 0) {
 		if (put_user(BR_NOOP, (uint32_t __user *)ptr))
@@ -4835,6 +4876,12 @@ retry:
 			wait_event_interruptible(binder_user_error_wait,
 						 binder_stop_on_user_error < 2);
 		}
+#ifdef CONFIG_SF_BINDER
+		if (flag) {
+			proc->default_priority.sched_policy = current->policy;
+			proc->default_priority.prio = current->normal_prio;
+		}
+#endif
 		trace_android_vh_binder_restore_priority(NULL, current);
 		binder_restore_priority(thread, &proc->default_priority);
 	}
@@ -6163,6 +6210,20 @@ static int binder_open(struct inode *nodp, struct file *filp)
 		proc->default_priority.sched_policy = SCHED_NORMAL;
 		proc->default_priority.prio = NICE_TO_PRIO(0);
 	}
+
+#ifdef CONFIG_PERF_CRITICAL_RT_TASK
+	if ((strncmp(proc->tsk->comm, "com.miui.home",
+				strlen("com.miui.home")) == 0) ||
+	    (strncmp(proc->tsk->comm, "ndroid.systemui",
+				strlen("ndroid.systemui")) == 0))
+		proc->tsk->critical_rt_task = 1;
+#endif
+
+#ifdef CONFIG_SF_BINDER
+	if (strncmp(proc->tsk->comm, "surfaceflinger",
+				strlen("surfaceflinger")) == 0)
+		proc->tsk->sf_binder_task = 1;
+#endif
 
 	/* binderfs stashes devices in i_private */
 	if (is_binderfs_device(nodp)) {

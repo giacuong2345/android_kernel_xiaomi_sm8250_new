@@ -341,7 +341,6 @@ build_target() {
             -e MIHW \
             -e PACKAGE_RUNTIME_INFO \
             -e BINDER_OPT \
-            -e KPERFEVENTS \
             -e PERF_HUMANTASK \
             -d LTO_CLANG \
             -e LTO_NONE \
