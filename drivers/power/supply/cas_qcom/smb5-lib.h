@@ -154,7 +154,7 @@ enum print_reason {
 #define TYPEC_DEFAULT_CURRENT_UA	900000
 #define TYPEC_MEDIUM_CURRENT_UA		1500000
 #define TYPEC_HIGH_CURRENT_UA		3000000
-#define PD_UNVERIFED_CURRENT		4800000
+#define PD_UNVERIFED_CURRENT		6000000
 #define FLOAT_CHARGER_UA		1000000
 
 /* used for bq charge pump solution */

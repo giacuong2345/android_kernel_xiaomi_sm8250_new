@@ -352,6 +352,8 @@ static void *usbpd_ipc_log;
 
 #define PD_VBUS_MAX_VOLTAGE_LIMIT		9000000
 #define MAX_FIXED_PDO_MA		2000
+/* 2S devices (cas) charge fixed PDOs through the bq25790 buck-boost */
+#define MAX_FIXED_PDO_MA_2S		3000
 #define MAX_NON_COMPLIANT_PPS_UA		2000000
 
 #undef dev_dbg
@@ -920,9 +922,13 @@ static int pd_select_pdo(struct usbpd *pd, int pdo_pos, int uv, int ua)
 		 * voltage is 9V, as we should limit charger to 18W for more safety
 		 * both for charger and our device(such as charge ic inductor)
 		 */
-		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT
-				&& curr >= MAX_FIXED_PDO_MA)
-			curr = MAX_FIXED_PDO_MA;
+		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT) {
+			int lim = pd->batt_2s ? MAX_FIXED_PDO_MA_2S :
+						MAX_FIXED_PDO_MA;
+
+			if (curr >= lim)
+				curr = lim;
+		}
 		pd->rdo = PD_RDO_FIXED(pdo_pos, 0, mismatch, 1, 1, curr / 10,
 				max_current / 10);
 	} else if (type == PD_SRC_PDO_TYPE_AUGMENTED) {
@@ -995,9 +1001,13 @@ static int pd_select_pdo_for_bq(struct usbpd *pd, int pdo_pos, int uv, int ua)
 		 * voltage is 9V, as we should limit charger to 18W for more safety
 		 * both for charger and our device(such as charge ic inductor)
 		 */
-		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT
-				&& curr >= MAX_FIXED_PDO_MA)
-			curr = MAX_FIXED_PDO_MA;
+		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT) {
+			int lim = pd->batt_2s ? MAX_FIXED_PDO_MA_2S :
+						MAX_FIXED_PDO_MA;
+
+			if (curr >= lim)
+				curr = lim;
+		}
 
 		pd->rdo = PD_RDO_FIXED(pdo_pos, 0, mismatch, 1, 1, curr / 10,
 				max_current / 10);
