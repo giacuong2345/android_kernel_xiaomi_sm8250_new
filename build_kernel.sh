@@ -377,7 +377,9 @@ build_target() {
             -e ZRAM_DEF_COMP_LZ4KDR \
             -e WQ_POWER_EFFICIENT_DEFAULT \
             -e LRU_GEN \
-            -e LRU_GEN_ENABLED
+            -e LRU_GEN_ENABLED \
+            -e UCLAMP_TASK \
+            -e UCLAMP_TASK_GROUP
 
         # Drop debug-only options that cost CPU time at runtime
         # (list/sched statistics checks, Qualcomm IPC logging, extra

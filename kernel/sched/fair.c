@@ -6351,7 +6351,12 @@ stune_util(int cpu, unsigned long other_util,
 
 	trace_sched_boost_cpu(cpu, util, margin);
 
-	return util + margin;
+	/*
+	 * Apply the uclamp min/max requests of the runnable tasks on top of
+	 * the schedtune boosted value, so both interfaces drive frequency.
+	 * This is a no-op until userspace sets a clamp.
+	 */
+	return uclamp_rq_util_with(cpu_rq(cpu), util + margin, NULL);
 }
 
 #else /* CONFIG_SCHED_TUNE */
