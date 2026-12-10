@@ -346,6 +346,7 @@ extern void lru_add_drain_all(void);
 extern void rotate_reclaimable_page(struct page *page);
 extern void deactivate_file_page(struct page *page);
 extern void mark_page_lazyfree(struct page *page);
+extern void deactivate_page(struct page *page);
 extern void swap_setup(void);
 
 extern void __lru_cache_add_active_or_unevictable(struct page *page,
@@ -366,6 +367,7 @@ extern unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
 						  unsigned long nr_pages,
 						  gfp_t gfp_mask,
 						  bool may_swap);
+extern unsigned long reclaim_pages(struct list_head *page_list);
 extern unsigned long mem_cgroup_reclaim_type(struct mem_cgroup *memcg,
 					     unsigned long nr_pages,
 					     bool anon_only);

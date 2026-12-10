@@ -1589,6 +1589,71 @@ keep:
 	return nr_reclaimed;
 }
 
+/*
+ * reclaim_pages - reclaim a list of isolated pages (MADV_PAGEOUT).
+ * Backported from Linux 5.4. Pages that could not be reclaimed are put back
+ * on the LRU.
+ */
+static unsigned long reclaim_page_list_node(struct list_head *page_list,
+					    int nid)
+{
+	struct scan_control sc = {
+		.gfp_mask = GFP_KERNEL,
+		.priority = DEF_PRIORITY,
+		.may_writepage = 1,
+		.may_unmap = 1,
+		.may_swap = 1,
+	};
+	struct reclaim_stat dummy_stat;
+	unsigned long nr_reclaimed;
+	struct page *page;
+
+	nr_reclaimed = shrink_page_list(page_list, NODE_DATA(nid), &sc,
+					TTU_IGNORE_ACCESS, &dummy_stat, true);
+	while (!list_empty(page_list)) {
+		page = lru_to_page(page_list);
+		list_del(&page->lru);
+		putback_lru_page(page);
+	}
+
+	return nr_reclaimed;
+}
+
+unsigned long reclaim_pages(struct list_head *page_list)
+{
+	int nid = -1;
+	unsigned long nr_reclaimed = 0;
+	LIST_HEAD(node_page_list);
+	struct page *page;
+	unsigned int noreclaim_flag;
+
+	noreclaim_flag = memalloc_noreclaim_save();
+
+	while (!list_empty(page_list)) {
+		page = lru_to_page(page_list);
+		if (nid == -1) {
+			nid = page_to_nid(page);
+			INIT_LIST_HEAD(&node_page_list);
+		}
+
+		if (nid == page_to_nid(page)) {
+			ClearPageActive(page);
+			list_move(&page->lru, &node_page_list);
+			continue;
+		}
+
+		nr_reclaimed += reclaim_page_list_node(&node_page_list, nid);
+		nid = -1;
+	}
+
+	if (!list_empty(&node_page_list))
+		nr_reclaimed += reclaim_page_list_node(&node_page_list, nid);
+
+	memalloc_noreclaim_restore(noreclaim_flag);
+
+	return nr_reclaimed;
+}
+
 unsigned long reclaim_clean_pages_from_list(struct zone *zone,
 					    struct list_head *page_list)
 {

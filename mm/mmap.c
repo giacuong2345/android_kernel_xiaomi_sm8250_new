@@ -3225,6 +3225,12 @@ void exit_mmap(struct mm_struct *mm)
 	/* update_hiwater_rss(mm) here? but nobody should be looking */
 	/* Use -1 here to ensure all VMAs in the mm are unmapped */
 	unmap_vmas(&tlb, vma, 0, -1);
+	/*
+	 * Set MMF_OOM_SKIP to hide this task from the oom killer/reaper and
+	 * process_mrelease() because the memory has been already freed and
+	 * the vmas are about to go away (they check it under mmap_lock).
+	 */
+	set_bit(MMF_OOM_SKIP, &mm->flags);
 	free_pgtables(&tlb, vma, FIRST_USER_ADDRESS, USER_PGTABLES_CEILING);
 	tlb_finish_mmu(&tlb, 0, -1);
 
