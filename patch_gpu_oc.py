@@ -21,7 +21,8 @@ With --floor it also adds a low-power floor level below 305 MHz:
     257 MHz  @ MIN_SVS (48)
 
 It is inserted just above the bin's 0 Hz slumber level and copies the bus
-votes and ACD value of the 305 MHz level. Light loads (UI, video) can then
+votes and ACD value of the 305 MHz level. qcom,initial-pwrlevel is moved to
+it, so the GPU also wakes from slumber at 257 MHz. Light loads (UI, video) can then
 run the GPU slower. If the GX rail does not expose MIN_SVS the GMU rounds
 it up to LOW_SVS, so the worst case is the stock voltage at a lower clock.
 
@@ -119,6 +120,11 @@ def patch_bin_floor(block):
     if freq_of(lowest) <= hz:
         fail("floor %d not below lowest level %d" % (hz, freq_of(lowest)))
     new = re.sub(r"qcom,gpu-freq = <\d+>;", "qcom,gpu-freq = <%d>;" % hz, lowest)
+    # Wake the GPU at the new floor too (stock bins already start at their
+    # lowest real level); the governor ramps up within one sample window.
+    head = re.sub(r"(qcom,initial-pwrlevel = <)\d+(>;)",
+                  lambda m: "%s%d%s" % (m.group(1), len(levels) - 1, m.group(2)),
+                  head)
     return join_bin(head, levels[:-1] + [new, levels[-1]], tail)
 
 
