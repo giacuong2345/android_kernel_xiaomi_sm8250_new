@@ -379,7 +379,8 @@ build_target() {
             -e LRU_GEN \
             -e LRU_GEN_ENABLED \
             -e UCLAMP_TASK \
-            -e UCLAMP_TASK_GROUP
+            -e UCLAMP_TASK_GROUP \
+            -e SPECULATIVE_PAGE_FAULT
 
         # Drop debug-only options that cost CPU time at runtime
         # (list/sched statistics checks, Qualcomm IPC logging, extra
