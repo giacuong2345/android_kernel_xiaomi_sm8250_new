@@ -66,6 +66,11 @@ if [ -z "$CCACHE_EXEC" ]; then
 fi
 
 export USE_CCACHE=1
+# The toolchain is unpacked fresh on CI, so its mtime changes every run and
+# ccache's default compiler check would treat it as a new compiler. Identify
+# it by its version string instead.
+export CCACHE_COMPILERCHECK="string:$(clang --version 2>/dev/null | head -1)"
+export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-6G}"
 export CROSS_COMPILE="aarch64-linux-gnu-"
 export CROSS_COMPILE_ARM32="arm-linux-gnueabi-"
 

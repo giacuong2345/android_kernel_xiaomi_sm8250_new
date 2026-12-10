@@ -76,12 +76,24 @@ jobs:
       uses: actions/cache@v6
       with:
         path: ~/.cache/ccache_mikernel
-        key: ${{ runner.os }}-kernel-ccache-${{ github.event.inputs.device }}-${{ github.run_id }}
+        # One cache line per device + target OS + branch, so the next build of
+        # the same branch reuses the objects of the previous one. (A branch can
+        # only read its own caches and those of the default branch.)
+        key: ${{ runner.os }}-kernel-ccache-${{ github.event.inputs.device }}-${{ github.event.inputs.target_os }}-${{ github.ref_name }}-${{ github.run_id }}
         restore-keys: |
+          ${{ runner.os }}-kernel-ccache-${{ github.event.inputs.device }}-${{ github.event.inputs.target_os }}-${{ github.ref_name }}-
+          ${{ runner.os }}-kernel-ccache-${{ github.event.inputs.device }}-${{ github.event.inputs.target_os }}-
           ${{ runner.os }}-kernel-ccache-${{ github.event.inputs.device }}-
-          ${{ runner.os }}-kernel-ccache-
+
+    - name: Cache AOSP Clang 20 Toolchain
+      id: clang-cache
+      uses: actions/cache@v6
+      with:
+        path: ~/clang
+        key: aosp-clang-r547379-70a12c4fe88940ab2b0e6d763492dffa2f07e15a
 
     - name: Setup AOSP Clang 20 Toolchain
+      if: steps.clang-cache.outputs.cache-hit != 'true'
       run: |
         # AOSP clang-r547379 (Clang 20.0.0), pinned to a fixed commit of
         # platform/prebuilts/clang/host/linux-x86 so the link never disappears.
