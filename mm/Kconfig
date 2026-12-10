@@ -894,6 +894,16 @@ config HAVE_USERSPACE_LOW_MEMORY_KILLER
 	  Therefore, add a timeout mechanism to give the userspace
 	  low memory killer a chance to run.
 
+config MEMCG_XIAOMI_COMPAT
+	bool "Xiaomi memcg reclaim controls (mctrl/xswapd subset)"
+	depends on MEMCG && SWAP
+	default n
+	help
+	  Adds the memory.mctrl.comp_ratio and memory.xswapd.reclaim files
+	  to cgroup v1 memory groups. Newer HyperOS memory services use them
+	  to push the anonymous memory of background apps to zram. Reclaim is
+	  done with the kernel's own memcg reclaim.
+
 config ARCH_SUPPORTS_SPECULATIVE_PAGE_FAULT
        def_bool n
 

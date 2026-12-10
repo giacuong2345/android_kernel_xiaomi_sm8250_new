@@ -102,6 +102,9 @@ struct scan_control {
 	/* e.g. boosted watermark reclaim leaves slabs alone */
 	unsigned int may_shrinkslab:1;
 
+	/* Only reclaim anonymous pages (memcg directed reclaim) */
+	unsigned int anon_only:1;
+
 	/*
 	 * Cgroups are not reclaimed below their configured memory.low,
 	 * unless we threaten to OOM. If any cgroups are skipped due to
@@ -2470,6 +2473,11 @@ static void get_scan_count(struct lruvec *lruvec, struct mem_cgroup *memcg,
 		goto out;
 	}
 
+	if (sc->anon_only) {
+		scan_balance = SCAN_ANON;
+		goto out;
+	}
+
 #ifdef CONFIG_RTMM
 	if (unlikely(rtmm_reclaim(current->comm)))
 		swappiness = rtmm_reclaim_swappiness();
@@ -2772,6 +2780,10 @@ static int get_swappiness(struct lruvec *lruvec, struct scan_control *sc)
 						     LRU_DIRECT_SWAP_FULL);
  		return 0;
 	}
+
+	/* 200 means anon first; isolate_pages() never falls back to file */
+	if (sc->anon_only)
+		return 200;
 
 	return mem_cgroup_swappiness(memcg);
 }
@@ -4476,7 +4488,10 @@ static int isolate_pages(struct lruvec *lruvec, struct scan_control *sc, int swa
 	else
 		type = get_type_to_scan(lruvec, swappiness, &tier);
 
-	for (i = !swappiness; i < ANON_AND_FILE; i++) {
+	if (sc->anon_only && swappiness)
+		type = LRU_GEN_ANON;
+
+	for (i = !swappiness || sc->anon_only; i < ANON_AND_FILE; i++) {
 		if (tier < 0)
 			tier = get_tier_idx(lruvec, type);
 
@@ -6221,10 +6236,11 @@ unsigned long mem_cgroup_shrink_node(struct mem_cgroup *memcg,
 	return sc.nr_reclaimed;
 }
 
-unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
-					   unsigned long nr_pages,
-					   gfp_t gfp_mask,
-					   bool may_swap)
+static unsigned long __try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
+						   unsigned long nr_pages,
+						   gfp_t gfp_mask,
+						   bool may_swap,
+						   bool anon_only)
 {
 	struct zonelist *zonelist;
 	unsigned long nr_reclaimed;
@@ -6241,7 +6257,8 @@ unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
 		.may_writepage = !laptop_mode,
 		.may_unmap = 1,
 		.may_swap = may_swap,
-		.may_shrinkslab = 1,
+		.may_shrinkslab = !anon_only,
+		.anon_only = anon_only,
 	};
 
 	/*
@@ -6269,6 +6286,26 @@ unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
 	trace_mm_vmscan_memcg_reclaim_end(nr_reclaimed);
 
 	return nr_reclaimed;
+}
+
+unsigned long try_to_free_mem_cgroup_pages(struct mem_cgroup *memcg,
+					   unsigned long nr_pages,
+					   gfp_t gfp_mask,
+					   bool may_swap)
+{
+	return __try_to_free_mem_cgroup_pages(memcg, nr_pages, gfp_mask,
+					      may_swap, false);
+}
+
+/*
+ * Directed reclaim of one memcg: anon_only reclaims only anonymous pages
+ * (to swap/zram), otherwise only file pages are reclaimed.
+ */
+unsigned long mem_cgroup_reclaim_type(struct mem_cgroup *memcg,
+				      unsigned long nr_pages, bool anon_only)
+{
+	return __try_to_free_mem_cgroup_pages(memcg, nr_pages, GFP_KERNEL,
+					      anon_only, anon_only);
 }
 #endif
 

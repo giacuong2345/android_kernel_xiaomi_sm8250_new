@@ -265,6 +265,12 @@ struct mem_cgroup {
 	unsigned long anno_writeback_enable;
 	unsigned long anno_writeback_protected;
 #endif
+#ifdef CONFIG_MEMCG_XIAOMI_COMPAT
+	/* memory.mctrl.comp_ratio: share of anon to keep compressed, 0..100 */
+	unsigned int mctrl_comp_ratio;
+	/* bit 0 set while a memory.xswapd.reclaim request runs */
+	unsigned long xswapd_busy;
+#endif
 	/* taken only while moving_account > 0 */
 	spinlock_t		move_lock;
 	unsigned long		move_lock_flags;
